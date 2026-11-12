@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { AppShell } from "@/components/layout/Appshell"
-import { PawPrint, ClipboardList, CalendarDays, Syringe } from "lucide-react"
+import { PawPrint, ClipboardList, CalendarDays, Syringe, Calendar as CalendarIcon } from "lucide-react"
 import { PetAvatar } from "@/components/shared/PetAvatar"
 import { petsService } from "@/services/pets/pets.service"
 import type { PetReadDto } from "@/services/pets/pets.dtos"
@@ -10,6 +10,7 @@ import { vaccinationsService } from "@/services/vaccinations/vaccinations.servic
 import type { VaccinationReadDto } from "@/services/vaccinations/vaccinations.dtos"
 import { appointmentsService } from "@/services/appointments/appointments.service"
 import type { AppointmentReadDto } from "@/services/appointments/appointments.dtos"
+import { CalendarModal } from "./CalendarModal"
 
 const avatarColors = ["bg-orange-200", "bg-slate-300", "bg-amber-300", "bg-yellow-200", "bg-slate-500", "bg-emerald-200", "bg-sky-200"]
 
@@ -55,6 +56,9 @@ export default function DashboardPage() {
   const [appointments, setAppointments] = useState<AppointmentReadDto[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState("")
+  
+  // State for the Calendar Modal
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -192,6 +196,17 @@ export default function DashboardPage() {
             </span>
             .
           </p>
+        </div>
+
+        {/* Action Bar with View Calendar Button */}
+        <div className="flex justify-end">
+          <button
+            onClick={() => setIsCalendarOpen(true)}
+            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
+          >
+            <CalendarIcon className="h-4 w-4" />
+            View Calendar
+          </button>
         </div>
 
         {/* Stat cards */}
@@ -383,6 +398,13 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* Calendar Modal */}
+      <CalendarModal 
+        isOpen={isCalendarOpen} 
+        onClose={() => setIsCalendarOpen(false)} 
+        appointments={appointments} 
+      />
     </AppShell>
   )
 }
