@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { AppShell } from "@/components/layout/Appshell"
 import { PawPrint, ClipboardList, CalendarDays, Syringe, Calendar as CalendarIcon } from "lucide-react"
 import { PetAvatar } from "@/components/shared/PetAvatar"
+import { PetDetailsDrawer } from "@/components/shared/PetDetailsDrawer"
 import { petsService } from "@/services/pets/pets.service"
 import type { PetReadDto } from "@/services/pets/pets.dtos"
 import { medicalRecordsService } from "@/services/medicalRecords/medicalRecords.service"
@@ -10,6 +11,8 @@ import { vaccinationsService } from "@/services/vaccinations/vaccinations.servic
 import type { VaccinationReadDto } from "@/services/vaccinations/vaccinations.dtos"
 import { appointmentsService } from "@/services/appointments/appointments.service"
 import type { AppointmentReadDto } from "@/services/appointments/appointments.dtos"
+import { documentsService } from "@/services/documents/documents.service"
+import type { DocumentsReadDto } from "@/services/documents/documents.dtos"
 import { CalendarModal } from "./CalendarModal"
 
 const avatarColors = ["bg-orange-200", "bg-slate-300", "bg-amber-300", "bg-yellow-200", "bg-slate-500", "bg-emerald-200", "bg-sky-200"]
@@ -54,11 +57,13 @@ export default function DashboardPage() {
   const [records, setRecords] = useState<MedicalRecordReadDto[]>([])
   const [vaccinations, setVaccinations] = useState<VaccinationReadDto[]>([])
   const [appointments, setAppointments] = useState<AppointmentReadDto[]>([])
+  const [documents, setDocuments] = useState<DocumentsReadDto[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState("")
   
-  // State for the Calendar Modal
+  // State for Modals/Drawers
   const [isCalendarOpen, setIsCalendarOpen] = useState(false)
+  const [selectedPet, setSelectedPet] = useState<PetReadDto | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -66,17 +71,19 @@ export default function DashboardPage() {
       setIsLoading(true)
       setLoadError("")
       try {
-        const [petsData, recordsData, vaccinationsData, appointmentsData] = await Promise.all([
+        const [petsData, recordsData, vaccinationsData, appointmentsData, documentsData] = await Promise.all([
           petsService.getAll(),
           medicalRecordsService.getAll(),
           vaccinationsService.getAll(),
           appointmentsService.getAll(),
+          documentsService.getAll(),
         ])
         if (!cancelled) {
           setPets(petsData)
           setRecords(recordsData)
           setVaccinations(vaccinationsData)
           setAppointments(appointmentsData)
+          setDocuments(documentsData)
         }
       } catch (err) {
         if (!cancelled) {
@@ -198,7 +205,6 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        {/* Action Bar with View Calendar Button */}
         <div className="flex justify-end">
           <button
             onClick={() => setIsCalendarOpen(true)}
@@ -337,7 +343,11 @@ export default function DashboardPage() {
             </thead>
             <tbody className="divide-y">
               {recentPatients.map((p) => (
-                <tr key={p.petID}>
+                <tr 
+                  key={p.petID} 
+                  onClick={() => setSelectedPet(p)}
+                  className="cursor-pointer transition-colors hover:bg-slate-50"
+                >
                   <td className="flex items-center gap-3 px-5 py-3">
                     <PetAvatar
                       petID={p.petID}
@@ -373,7 +383,11 @@ export default function DashboardPage() {
           {/* Mobile: stacked cards */}
           <div className="divide-y md:hidden">
             {recentPatients.map((p) => (
-              <div key={p.petID} className="flex items-center gap-3 px-5 py-3">
+              <div 
+                key={p.petID} 
+                onClick={() => setSelectedPet(p)}
+                className="flex cursor-pointer items-center gap-3 px-5 py-3 transition-colors hover:bg-slate-50"
+              >
                 <PetAvatar
                   petID={p.petID}
                   hasPhoto={!!p.photoPath}
@@ -399,11 +413,20 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Calendar Modal */}
       <CalendarModal 
         isOpen={isCalendarOpen} 
         onClose={() => setIsCalendarOpen(false)} 
         appointments={appointments} 
+      />
+
+      <PetDetailsDrawer
+        isOpen={!!selectedPet}
+        onClose={() => setSelectedPet(null)}
+        pet={selectedPet}
+        records={records}
+        vaccinations={vaccinations}
+        appointments={appointments}
+        documents={documents}
       />
     </AppShell>
   )

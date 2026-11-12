@@ -9,6 +9,9 @@ import { vaccinationsService } from "@/services/vaccinations/vaccinations.servic
 import type { VaccinationReadDto } from "@/services/vaccinations/vaccinations.dtos"
 import { petsService } from "@/services/pets/pets.service"
 import type { PetReadDto } from "@/services/pets/pets.dtos"
+import { documentsService } from "@/services/documents/documents.service"
+import type { DocumentsReadDto } from "@/services/documents/documents.dtos"
+import { PetDetailsDrawer } from "@/components/shared/PetDetailsDrawer"
 
 interface OwnedPet {
   petID: number
@@ -45,8 +48,12 @@ export default function OwnerDashboard() {
   const [appointments, setAppointments] = useState<AppointmentReadDto[]>([])
   const [records, setRecords] = useState<MedicalRecordReadDto[]>([])
   const [vaccinations, setVaccinations] = useState<VaccinationReadDto[]>([])
+  const [documents, setDocuments] = useState<DocumentsReadDto[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState("")
+
+  // Drawer State
+  const [selectedPet, setSelectedPet] = useState<PetReadDto | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -54,17 +61,19 @@ export default function OwnerDashboard() {
       setIsLoading(true)
       setLoadError("")
       try {
-        const [petsData, appointmentsData, recordsData, vaccinationsData] = await Promise.all([
+        const [petsData, appointmentsData, recordsData, vaccinationsData, documentsData] = await Promise.all([
           petsService.getAll(),
           appointmentsService.getAll(),
           medicalRecordsService.getAll(),
           vaccinationsService.getAll(),
+          documentsService.getAll(),
         ])
         if (!cancelled) {
           setPets(petsData)
           setAppointments(appointmentsData)
           setRecords(recordsData)
           setVaccinations(vaccinationsData)
+          setDocuments(documentsData)
         }
       } catch (err) {
         if (!cancelled) {
@@ -214,7 +223,14 @@ export default function OwnerDashboard() {
           </div>
           <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
             {myPets.map((pet) => (
-              <div key={pet.petID} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
+              <div 
+                key={pet.petID} 
+                onClick={() => {
+                  const fullPetData = pets.find((p) => p.petID === pet.petID)
+                  if (fullPetData) setSelectedPet(fullPetData)
+                }}
+                className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 transition-colors hover:bg-slate-100"
+              >
                 <div className="h-9 w-9 shrink-0 rounded-full bg-teal-200" />
                 <span className="font-medium text-slate-900">{pet.name}</span>
               </div>
@@ -225,6 +241,16 @@ export default function OwnerDashboard() {
           </div>
         </div>
       </div>
+
+      <PetDetailsDrawer
+        isOpen={!!selectedPet}
+        onClose={() => setSelectedPet(null)}
+        pet={selectedPet}
+        records={records}
+        vaccinations={vaccinations}
+        appointments={appointments}
+        documents={documents}
+      />
     </AppShell>
   )
 }

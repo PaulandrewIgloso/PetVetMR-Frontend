@@ -7,6 +7,17 @@ import { usersService } from "@/services/users/users.service"
 import type { UserReadDto } from "@/services/users/users.dtos"
 import { useAuth } from "@/services/auth/auth.service"
 import { PetAvatar } from "@/components/shared/PetAvatar"
+import { PetDetailsDrawer } from "@/components/shared/PetDetailsDrawer"
+
+// Services and DTOs for Drawer Data
+import { medicalRecordsService } from "@/services/medicalRecords/medicalRecords.service"
+import { vaccinationsService } from "@/services/vaccinations/vaccinations.service"
+import { appointmentsService } from "@/services/appointments/appointments.service"
+import { documentsService } from "@/services/documents/documents.service"
+import type { MedicalRecordReadDto } from "@/services/medicalRecords/medicalRecords.dtos"
+import type { VaccinationReadDto } from "@/services/vaccinations/vaccinations.dtos"
+import type { AppointmentReadDto } from "@/services/appointments/appointments.dtos"
+import type { DocumentsReadDto } from "@/services/documents/documents.dtos"
 
 const avatarColors = ["bg-orange-200", "bg-slate-300", "bg-amber-300", "bg-yellow-200", "bg-slate-500", "bg-emerald-200", "bg-sky-200"]
 
@@ -79,6 +90,8 @@ const emptyForm = {
 
 export default function PetProfilesPage() {
   const { isAdmin } = useAuth()
+  
+  // Main Page State
   const [pets, setPets] = useState<PetReadDto[]>([])
   const [users, setUsers] = useState<UserReadDto[]>([])
   const [query, setQuery] = useState("")
@@ -91,20 +104,39 @@ export default function PetProfilesPage() {
   const [isSaving, setIsSaving] = useState(false)
   const { min: minDob, max: maxDob } = getDobBounds()
 
+  // Drawer State
+  const [selectedPet, setSelectedPet] = useState<PetReadDto | null>(null)
+  const [records, setRecords] = useState<MedicalRecordReadDto[]>([])
+  const [vaccinations, setVaccinations] = useState<VaccinationReadDto[]>([])
+  const [appointments, setAppointments] = useState<AppointmentReadDto[]>([])
+  const [documents, setDocuments] = useState<DocumentsReadDto[]>([])
+
   useEffect(() => {
     let cancelled = false
     async function load() {
       setIsLoading(true)
       setLoadError("")
       try {
-        const petsData = await petsService.getAll()
-        if (!cancelled) setPets(petsData)
+        const [petsResult, usersResult, recordsResult, vaxResult, apptsResult, docsResult] = await Promise.allSettled([
+          petsService.getAll(),
+          usersService.getAll(),
+          medicalRecordsService.getAll(),
+          vaccinationsService.getAll(),
+          appointmentsService.getAll(),
+          documentsService.getAll(),
+        ])
 
-        try {
-          const usersData = await usersService.getAll()
-          if (!cancelled) setUsers(usersData)
-        } catch {
-          if (!cancelled) setUsers([])
+        if (cancelled) return
+
+        if (petsResult.status === "fulfilled") setPets(petsResult.value)
+        if (usersResult.status === "fulfilled") setUsers(usersResult.value)
+        if (recordsResult.status === "fulfilled") setRecords(recordsResult.value)
+        if (vaxResult.status === "fulfilled") setVaccinations(vaxResult.value)
+        if (apptsResult.status === "fulfilled") setAppointments(apptsResult.value)
+        if (docsResult.status === "fulfilled") setDocuments(docsResult.value)
+
+        if (petsResult.status === "rejected") {
+          throw petsResult.reason
         }
       } catch (err) {
         if (!cancelled) {
@@ -175,8 +207,7 @@ export default function PetProfilesPage() {
 
   return (
     <AppShell>
-      <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-
+        <div className="space-y-6 p-4 sm:p-6 lg:p-8">
         {/* Search + Add */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative max-w-md flex-1">
@@ -210,7 +241,11 @@ export default function PetProfilesPage() {
         {!isLoading && !loadError && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filteredPets.map((pet) => (
-              <div key={pet.petID} className="rounded-2xl border bg-white p-5 shadow-sm">
+              <div 
+                key={pet.petID} 
+                onClick={() => setSelectedPet(pet)}
+                className="cursor-pointer rounded-2xl border bg-white p-5 shadow-sm transition-all hover:border-teal-300 hover:shadow-md"
+              >
                 <div className="mb-4 flex items-start justify-between">
                   <div className="flex items-center gap-3">
                     <PetAvatar
@@ -434,6 +469,17 @@ export default function PetProfilesPage() {
           </div>
         </div>
       )}
+
+      {/* Drawer Component */}
+      <PetDetailsDrawer
+        isOpen={!!selectedPet}
+        onClose={() => setSelectedPet(null)}
+        pet={selectedPet}
+        records={records}
+        vaccinations={vaccinations}
+        appointments={appointments}
+        documents={documents}
+      />
     </AppShell>
   )
 }
