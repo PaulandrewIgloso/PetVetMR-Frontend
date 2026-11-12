@@ -58,7 +58,7 @@ export function LoginForm() {
         password,
         firstName: firstName || undefined,
         lastName: lastName || undefined,
-        roleID: SELF_REGISTER_ROLE_ID, // always PetOwner — not user-selectable
+        roleID: SELF_REGISTER_ROLE_ID, 
       })
       // Registration succeeded — drop them back into the login fields, pre-filled.
       switchMode("login")
@@ -138,7 +138,7 @@ export function LoginForm() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="username"
+                  placeholder="you@clinic.com"
                   className="h-14 rounded-2xl border-0 bg-white px-5 text-base shadow-sm ring-0 focus-visible:ring-2 focus-visible:ring-teal-500/40"
                 />
               </div>
