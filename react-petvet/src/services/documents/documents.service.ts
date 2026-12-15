@@ -7,6 +7,11 @@ export const documentsService = {
   upload: (formData: FormData) =>
     api.postForm<DocumentsReadDto>("/api/Documents/Create", formData),
 
+  update: (id: number, formData: FormData) =>
+    api.putForm<DocumentsReadDto>(`/api/Documents/Update${id}`, formData),
+
+  remove: (id: number) => api.delete<unknown>(`/api/Documents/Delete${id}`),
+
   download: async (id: number, fileName: string) => {
     const response = await apiClient.get(`/api/Documents/Download${id}`, {
       responseType: "blob",

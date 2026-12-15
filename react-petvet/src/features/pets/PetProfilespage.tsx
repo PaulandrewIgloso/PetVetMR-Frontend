@@ -8,6 +8,9 @@ import type { UserReadDto } from "@/services/users/users.dtos"
 import { useAuth } from "@/services/auth/auth.service"
 import { PetAvatar } from "@/components/shared/PetAvatar"
 import { PetDetailsDrawer } from "@/components/shared/PetDetailsDrawer"
+import { useUnsavedChangesGuard } from "@/components/shared/useUnsavedChangesGuard"
+import { ViewToggle } from "@/components/shared/ViewToggle"
+import { useViewMode } from "@/components/shared/useViewMode"
 
 // Services and DTOs for Drawer Data
 import { medicalRecordsService } from "@/services/medicalRecords/medicalRecords.service"
@@ -19,7 +22,7 @@ import type { VaccinationReadDto } from "@/services/vaccinations/vaccinations.dt
 import type { AppointmentReadDto } from "@/services/appointments/appointments.dtos"
 import type { DocumentsReadDto } from "@/services/documents/documents.dtos"
 
-const avatarColors = ["bg-orange-200", "bg-slate-300", "bg-amber-300", "bg-yellow-200", "bg-slate-500", "bg-emerald-200", "bg-sky-200"]
+const avatarColors = ["bg-orange-200", "bg-slate-300", "bg-amber-300", "bg-yellow-200", "bg-slate-200", "bg-emerald-200", "bg-sky-200"]
 
 function colorForId(id: number) {
   return avatarColors[id % avatarColors.length]
@@ -96,6 +99,7 @@ export default function PetProfilesPage() {
   const [users, setUsers] = useState<UserReadDto[]>([])
   const [query, setQuery] = useState("")
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const { viewMode, setViewMode } = useViewMode("pets", "card")
   const [form, setForm] = useState(emptyForm)
   const [photo, setPhoto] = useState<File | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -167,6 +171,12 @@ export default function PetProfilesPage() {
     setSaveError("")
   }
 
+  const { requestClose, dialog: unsavedChangesDialog } = useUnsavedChangesGuard(
+    { ...form, photo },
+    isModalOpen,
+  )
+  const handleCloseRequest = () => requestClose(closeModal)
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.name.trim()) return
@@ -220,13 +230,16 @@ export default function PetProfilesPage() {
               className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm shadow-sm outline-none focus:ring-2 focus:ring-teal-500/40"
             />
           </div>
-          <button
-            onClick={() => setIsModalOpen(true)}
-            className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-700 via-teal-600 to-green-500 px-4 text-sm font-semibold text-white shadow-sm hover:opacity-90"
-          >
-            <Plus className="h-4 w-4" />
-            Add Pet
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <ViewToggle value={viewMode} onChange={setViewMode} />
+            <button
+              onClick={() => setIsModalOpen(true)}
+              className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-700 via-teal-600 to-green-500 px-4 text-sm font-semibold text-white shadow-sm hover:opacity-90"
+            >
+              <Plus className="h-4 w-4" />
+              Add Pet
+            </button>
+          </div>
         </div>
 
         {isLoading && <p className="text-sm text-slate-500">Loading pets...</p>}
@@ -238,7 +251,7 @@ export default function PetProfilesPage() {
         )}
 
         {/* Pet cards grid */}
-        {!isLoading && !loadError && (
+        {!isLoading && !loadError && (viewMode === "card" ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filteredPets.map((pet) => (
               <div 
@@ -247,15 +260,16 @@ export default function PetProfilesPage() {
                 className="cursor-pointer rounded-2xl border bg-white p-5 shadow-sm transition-all hover:border-teal-300 hover:shadow-md"
               >
                 <div className="mb-4 flex items-start justify-between">
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <PetAvatar
                       petID={pet.petID}
+                      petName={pet.name}
                       hasPhoto={!!pet.photoPath}
                       colorClassName={colorForId(pet.petID)}
                     />
-                    <div>
-                      <div className="font-semibold text-slate-900">{pet.name}</div>
-                      <div className="text-xs text-teal-600">{pet.breed || "Unknown breed"}</div>
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold text-slate-900" title={pet.name}>{pet.name}</div>
+                      <div className="truncate text-xs text-teal-600">{pet.breed || "Unknown breed"}</div>
                     </div>
                   </div>
                   <span
@@ -288,7 +302,51 @@ export default function PetProfilesPage() {
               </div>
             ))}
           </div>
-        )}
+        ) : (
+          <div className="overflow-x-auto rounded-2xl border bg-white">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead>
+                <tr className="border-b bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                  <th className="px-6 py-3 font-medium">Pet</th>
+                  <th className="px-6 py-3 font-medium">Breed</th>
+                  <th className="px-6 py-3 font-medium">Species</th>
+                  <th className="px-6 py-3 font-medium">Age</th>
+                  <th className="px-6 py-3 font-medium">Gender</th>
+                  <th className="px-6 py-3 font-medium">Owner</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {filteredPets.map((pet) => (
+                  <tr
+                    key={pet.petID}
+                    onClick={() => setSelectedPet(pet)}
+                    className="cursor-pointer hover:bg-slate-50"
+                  >
+                    <td className="px-6 py-3">
+                      <div className="flex items-center gap-3">
+                        <PetAvatar
+                          petID={pet.petID}
+                          petName={pet.name}
+                          hasPhoto={!!pet.photoPath}
+                          colorClassName={colorForId(pet.petID)}
+                          className="h-9 w-9 shrink-0 rounded-full object-cover"
+                        />
+                        <span className="max-w-[220px] truncate font-medium text-slate-900" title={pet.name}>
+                          {pet.name}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-3 text-slate-600">{pet.breed || "Unknown breed"}</td>
+                    <td className="px-6 py-3 text-slate-600">{pet.species}</td>
+                    <td className="px-6 py-3 text-slate-600">{formatAge(pet.dateOfBirth)}</td>
+                    <td className="px-6 py-3 text-slate-600">{formatGender(pet.gender)}</td>
+                    <td className="px-6 py-3 text-slate-600">{pet.ownerName || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
 
         {!isLoading && !loadError && filteredPets.length === 0 && (
           <p className="text-sm text-slate-500">
@@ -299,11 +357,17 @@ export default function PetProfilesPage() {
 
       {/* Add Pet Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white shadow-xl scrollbar-hide">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={handleCloseRequest}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white shadow-xl scrollbar-hide"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="sticky top-0 flex items-center justify-between bg-gradient-to-r from-slate-900 to-teal-800 px-6 py-4">
               <h2 className="font-semibold text-white">Add New Pet</h2>
-              <button onClick={closeModal} className="text-white/80 hover:text-white">
+              <button onClick={handleCloseRequest} className="text-white/80 hover:text-white">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -322,6 +386,7 @@ export default function PetProfilesPage() {
                 <input
                   type="text"
                   required
+                  maxLength={30}
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="e.g. Buddy"
@@ -452,7 +517,7 @@ export default function PetProfilesPage() {
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={closeModal}
+                  onClick={handleCloseRequest}
                   className="h-11 flex-1 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
@@ -480,6 +545,7 @@ export default function PetProfilesPage() {
         appointments={appointments}
         documents={documents}
       />
+      {unsavedChangesDialog}
     </AppShell>
   )
 }

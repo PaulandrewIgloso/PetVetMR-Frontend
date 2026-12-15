@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react"
 import { AppShell } from "@/components/layout/Appshell"
 import { Plus, X, CheckCircle, Ban, UserX } from "lucide-react"
 import { PetAvatar } from "@/components/shared/PetAvatar"
+import { useUnsavedChangesGuard } from "@/components/shared/useUnsavedChangesGuard"
+import { ViewToggle } from "@/components/shared/ViewToggle"
+import { useViewMode } from "@/components/shared/useViewMode"
 import { appointmentsService } from "@/services/appointments/appointments.service"
 import type { AppointmentReadDto, AppointmentCreateDto, AppointmentUpdateDto } from "@/services/appointments/appointments.dtos"
 import { petsService } from "@/services/pets/pets.service"
@@ -10,7 +13,7 @@ import { usersService } from "@/services/users/users.service"
 import type { UserReadDto } from "@/services/users/users.dtos"
 import { useAuth } from "@/services/auth/auth.service"
 
-const avatarColors = ["bg-orange-200", "bg-slate-300", "bg-amber-300", "bg-yellow-200", "bg-slate-500", "bg-emerald-200", "bg-sky-200"]
+const avatarColors = ["bg-orange-200", "bg-slate-300", "bg-amber-300", "bg-yellow-200", "bg-slate-200", "bg-emerald-200", "bg-sky-200"]
 
 function colorForId(id: number) {
   return avatarColors[id % avatarColors.length]
@@ -93,6 +96,7 @@ export default function AppointmentsPage() {
 
   const [activeTab, setActiveTab] = useState<"Scheduled" | "Completed" | "Cancelled" | "NoShow">("Scheduled")
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const { viewMode, setViewMode } = useViewMode("appointments", "list")
   const [form, setForm] = useState(emptyForm)
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState("")
@@ -182,6 +186,12 @@ export default function AppointmentsPage() {
     setNewPetForm(emptyNewPetForm)
     setNewPetPhoto(null)
   }
+
+  const { requestClose, dialog: unsavedChangesDialog } = useUnsavedChangesGuard(
+    { ...form, petMode, ...newPetForm, newPetPhoto },
+    isModalOpen,
+  )
+  const handleCloseRequest = () => requestClose(closeModal)
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -316,13 +326,16 @@ export default function AppointmentsPage() {
               </button>
             ))}
           </div>
-          <button
-            onClick={() => setIsModalOpen(true)}
-            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-700 via-teal-600 to-green-500 px-4 text-sm font-semibold text-white shadow-sm hover:opacity-90"
-          >
-            <Plus className="h-4 w-4" />
-            Book Appointment
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <ViewToggle value={viewMode} onChange={setViewMode} />
+            <button
+              onClick={() => setIsModalOpen(true)}
+              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-700 via-teal-600 to-green-500 px-4 text-sm font-semibold text-white shadow-sm hover:opacity-90"
+            >
+              <Plus className="h-4 w-4" />
+              Book Appointment
+            </button>
+          </div>
         </div>
 
         {isLoading && <p className="text-sm text-slate-500">Loading appointments...</p>}
@@ -335,13 +348,23 @@ export default function AppointmentsPage() {
 
         {/* Appointment cards */}
         {!isLoading && !loadError && (
-          <div className="space-y-3">
+          <div
+            className={
+              viewMode === "card"
+                ? "grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3"
+                : "space-y-3"
+            }
+          >
             {visibleAppointments.map((a) => {
               const { day, month } = formatDateBox(a.appointmentDateTime)
               return (
                 <div
                   key={a.appointmentID}
-                  className="flex flex-col gap-4 rounded-2xl border bg-white px-4 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                  className={
+                    viewMode === "card"
+                      ? "flex flex-col gap-4 rounded-2xl border bg-white p-4 shadow-sm"
+                      : "flex flex-col gap-4 rounded-2xl border bg-white px-4 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                  }
                 >
                   <div className="flex items-center gap-4">
                     <div className="flex w-14 shrink-0 flex-col items-center rounded-lg bg-teal-50 py-1.5">
@@ -350,6 +373,7 @@ export default function AppointmentsPage() {
                     </div>
                     <PetAvatar
                       petID={a.petID}
+                      petName={a.petName}
                       hasPhoto={hasPhotoByPetId.get(a.petID) ?? false}
                       colorClassName={colorForId(a.petID)}
                       className="h-10 w-10 shrink-0 rounded-full object-cover"
@@ -431,7 +455,13 @@ export default function AppointmentsPage() {
             })}
 
             {visibleAppointments.length === 0 && (
-              <p className="rounded-2xl border bg-white p-6 text-sm text-slate-500">
+              <p
+                className={
+                  viewMode === "card"
+                    ? "rounded-2xl border bg-white p-6 text-sm text-slate-500 sm:col-span-2 lg:col-span-3"
+                    : "rounded-2xl border bg-white p-6 text-sm text-slate-500"
+                }
+              >
                 No {activeTab === "NoShow" ? "no-show" : activeTab.toLowerCase()} appointments.
               </p>
             )}
@@ -441,11 +471,17 @@ export default function AppointmentsPage() {
 
       {/* Book Appointment Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white shadow-xl scrollbar-hide">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={handleCloseRequest}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white shadow-xl scrollbar-hide"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="sticky top-0 z-20 flex items-center justify-between bg-gradient-to-r from-slate-900 to-teal-800 px-6 py-4">
               <h2 className="font-semibold text-white">Book Appointment</h2>
-              <button onClick={closeModal} className="text-white/80 hover:text-white">
+              <button onClick={handleCloseRequest} className="text-white/80 hover:text-white">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -653,7 +689,7 @@ export default function AppointmentsPage() {
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={closeModal}
+                  onClick={handleCloseRequest}
                   className="h-11 flex-1 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
@@ -670,6 +706,7 @@ export default function AppointmentsPage() {
           </div>
         </div>
       )}
+      {unsavedChangesDialog}
     </AppShell>
   )
 }

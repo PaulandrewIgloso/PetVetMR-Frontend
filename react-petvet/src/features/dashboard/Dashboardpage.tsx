@@ -15,7 +15,7 @@ import { documentsService } from "@/services/documents/documents.service"
 import type { DocumentsReadDto } from "@/services/documents/documents.dtos"
 import { CalendarModal } from "./CalendarModal"
 
-const avatarColors = ["bg-orange-200", "bg-slate-300", "bg-amber-300", "bg-yellow-200", "bg-slate-500", "bg-emerald-200", "bg-sky-200"]
+const avatarColors = ["bg-orange-200", "bg-slate-300", "bg-amber-300", "bg-yellow-200", "bg-slate-200", "bg-emerald-200", "bg-sky-200"]
 
 function colorForId(id: number) {
   return avatarColors[id % avatarColors.length]
@@ -293,6 +293,7 @@ export default function DashboardPage() {
                     <div className="flex items-center gap-3">
                       <PetAvatar
                         petID={v.petID}
+                        petName={v.petName}
                         hasPhoto={hasPhotoByPetId.get(v.petID) ?? false}
                         colorClassName={colorForId(v.petID)}
                         className="h-9 w-9 rounded-full object-cover"
@@ -351,6 +352,7 @@ export default function DashboardPage() {
                   <td className="flex items-center gap-3 px-5 py-3">
                     <PetAvatar
                       petID={p.petID}
+                      petName={p.name}
                       hasPhoto={!!p.photoPath}
                       colorClassName={colorForId(p.petID)}
                       className="h-9 w-9 rounded-full object-cover"
@@ -390,6 +392,7 @@ export default function DashboardPage() {
               >
                 <PetAvatar
                   petID={p.petID}
+                  petName={p.name}
                   hasPhoto={!!p.photoPath}
                   colorClassName={colorForId(p.petID)}
                   className="h-9 w-9 shrink-0 rounded-full object-cover"

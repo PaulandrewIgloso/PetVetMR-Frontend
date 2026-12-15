@@ -2,6 +2,9 @@ import { Fragment, useEffect, useMemo, useState } from "react"
 import { AppShell } from "@/components/layout/Appshell"
 import { Plus, Eye, X, Search } from "lucide-react"
 import { PetAvatar } from "@/components/shared/PetAvatar"
+import { useUnsavedChangesGuard } from "@/components/shared/useUnsavedChangesGuard"
+import { ViewToggle } from "@/components/shared/ViewToggle"
+import { useViewMode } from "@/components/shared/useViewMode"
 import { Collapsible } from "@/components/ui/collapsible"
 import { medicalRecordsService } from "@/services/medicalRecords/medicalRecords.service"
 import type { MedicalRecordReadDto, MedicalRecordCreateDto } from "@/services/medicalRecords/medicalRecords.dtos"
@@ -9,7 +12,7 @@ import { petsService } from "@/services/pets/pets.service"
 import type { PetReadDto } from "@/services/pets/pets.dtos"
 import { useAuth } from "@/services/auth/auth.service"
 
-const avatarColors = ["bg-orange-200", "bg-slate-300", "bg-amber-300", "bg-yellow-200", "bg-slate-500", "bg-emerald-200", "bg-sky-200"]
+const avatarColors = ["bg-orange-200", "bg-slate-300", "bg-amber-300", "bg-yellow-200", "bg-slate-200", "bg-emerald-200", "bg-sky-200"]
 
 function colorForId(id: number) {
   return avatarColors[id % avatarColors.length]
@@ -38,6 +41,8 @@ export default function MedicalRecordsPage() {
   const [search, setSearch] = useState("")
 
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const { viewMode, setViewMode } = useViewMode("records", "list")
+  const [openCardId, setOpenCardId] = useState<number | null>(null)
   const [expandedId, setExpandedId] = useState<number | null>(null)
   const [form, setForm] = useState(emptyForm)
   const [prescriptions, setPrescriptions] = useState<string[]>([])
@@ -84,6 +89,12 @@ export default function MedicalRecordsPage() {
     setRxDraft("")
     setSaveError("")
   }
+
+  const { requestClose, dialog: unsavedChangesDialog } = useUnsavedChangesGuard(
+    { ...form, prescriptions, rxDraft },
+    isModalOpen,
+  )
+  const handleCloseRequest = () => requestClose(closeModal)
 
   const hasPhotoByPetId = useMemo(() => {
     const map = new Map<number, boolean>()
@@ -161,15 +172,18 @@ export default function MedicalRecordsPage() {
               </button>
             )}
           </div>
-          {isAdmin && (
-            <button
-              onClick={() => setIsModalOpen(true)}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-700 via-teal-600 to-green-500 px-4 text-sm font-semibold text-white shadow-sm hover:opacity-90"
-            >
-              <Plus className="h-4 w-4" />
-              New Record
-            </button>
-          )}
+          <div className="flex shrink-0 items-center gap-2">
+            <ViewToggle value={viewMode} onChange={setViewMode} />
+            {isAdmin && (
+              <button
+                onClick={() => setIsModalOpen(true)}
+                className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-700 via-teal-600 to-green-500 px-4 text-sm font-semibold text-white shadow-sm hover:opacity-90"
+              >
+                <Plus className="h-4 w-4" />
+                New Record
+              </button>
+            )}
+          </div>
         </div>
 
         {isLoading && <p className="text-sm text-slate-500">Loading records...</p>}
@@ -181,8 +195,14 @@ export default function MedicalRecordsPage() {
         )}
 
         {!isLoading && !loadError && (
-          <div className="overflow-hidden rounded-2xl border bg-white">
-            <table className="hidden w-full text-left text-sm md:table">
+          <div
+            className={
+              viewMode === "list"
+                ? "overflow-x-auto rounded-2xl border bg-white"
+                : "rounded-2xl"
+            }
+          >
+            <table className={viewMode === "list" ? "table w-full min-w-[640px] text-left text-sm" : "hidden"}>
               <thead>
                 <tr className="border-b bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <th className="px-6 py-3 font-medium">Date</th>
@@ -205,6 +225,7 @@ export default function MedicalRecordsPage() {
                           <div className="flex items-center gap-2">
                             <PetAvatar
                               petID={r.petID}
+                              petName={r.petName}
                               hasPhoto={hasPhotoByPetId.get(r.petID) ?? false}
                               colorClassName={colorForId(r.petID)}
                               className="h-7 w-7 shrink-0 rounded-full object-cover"
@@ -252,19 +273,32 @@ export default function MedicalRecordsPage() {
             </table>
 
             {/* Mobile: accordion cards */}
-            <div className="divide-y md:hidden">
+            <div
+              className={
+                viewMode === "card"
+                  ? "grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                  : "hidden"
+              }
+            >
               {filteredRecords.map((r) => {
                 const rx = prescriptionList(r.prescriptions)
                 return (
                   <Collapsible
                     key={r.recordID}
-                    className="px-4 py-3"
+                    open={openCardId === r.recordID}
+                    onOpenChange={(open) => setOpenCardId(open ? r.recordID : null)}
+                    className={
+                      viewMode === "card"
+                        ? "rounded-2xl border bg-white px-4 py-3 shadow-sm"
+                        : "px-4 py-3"
+                    }
                     summaryClassName="py-1"
                     contentClassName="space-y-1.5 pb-2 pt-3 text-sm text-slate-600"
                     summary={
                       <div className="flex min-w-0 items-center gap-3">
                         <PetAvatar
                           petID={r.petID}
+                          petName={r.petName}
                           hasPhoto={hasPhotoByPetId.get(r.petID) ?? false}
                           colorClassName={colorForId(r.petID)}
                           className="h-9 w-9 shrink-0 rounded-full object-cover"
@@ -316,11 +350,17 @@ export default function MedicalRecordsPage() {
 
       {/* Add Medical Record Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white shadow-xl scrollbar-hide">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={handleCloseRequest}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white shadow-xl scrollbar-hide"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="sticky top-0 flex items-center justify-between bg-gradient-to-r from-slate-900 to-teal-800 px-6 py-4">
               <h2 className="font-semibold text-white">Add Medical Record</h2>
-              <button onClick={closeModal} className="text-white/80 hover:text-white">
+              <button onClick={handleCloseRequest} className="text-white/80 hover:text-white">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -453,7 +493,7 @@ export default function MedicalRecordsPage() {
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={closeModal}
+                  onClick={handleCloseRequest}
                   className="h-11 flex-1 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
@@ -470,6 +510,7 @@ export default function MedicalRecordsPage() {
           </div>
         </div>
       )}
+      {unsavedChangesDialog}
     </AppShell>
   )
 }

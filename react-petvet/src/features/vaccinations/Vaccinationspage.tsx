@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react"
 import { AppShell } from "@/components/layout/Appshell"
 import { Plus, X, Search } from "lucide-react"
 import { PetAvatar } from "@/components/shared/PetAvatar"
+import { useUnsavedChangesGuard } from "@/components/shared/useUnsavedChangesGuard"
+import { ViewToggle } from "@/components/shared/ViewToggle"
+import { useViewMode } from "@/components/shared/useViewMode"
 import { Collapsible } from "@/components/ui/collapsible"
 import { vaccinationsService } from "@/services/vaccinations/vaccinations.service"
 import type { VaccinationReadDto, VaccinationCreateDto } from "@/services/vaccinations/vaccinations.dtos"
@@ -9,7 +12,7 @@ import { petsService } from "@/services/pets/pets.service"
 import type { PetReadDto } from "@/services/pets/pets.dtos"
 import { useAuth } from "@/services/auth/auth.service"
 
-const avatarColors = ["bg-orange-200", "bg-slate-300", "bg-amber-300", "bg-yellow-200", "bg-slate-500", "bg-emerald-200", "bg-sky-200"]
+const avatarColors = ["bg-orange-200", "bg-slate-300", "bg-amber-300", "bg-yellow-200", "bg-slate-200", "bg-emerald-200", "bg-sky-200"]
 
 function colorForId(id: number) {
   return avatarColors[id % avatarColors.length]
@@ -51,6 +54,8 @@ export default function VaccinationsPage() {
   const [query, setQuery] = useState("")
 
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const { viewMode, setViewMode } = useViewMode("vaccinations", "list")
+  const [openCardId, setOpenCardId] = useState<number | null>(null)
   const [form, setForm] = useState(emptyForm)
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState("")
@@ -92,6 +97,9 @@ export default function VaccinationsPage() {
     setForm(emptyForm)
     setSaveError("")
   }
+
+  const { requestClose, dialog: unsavedChangesDialog } = useUnsavedChangesGuard(form, isModalOpen)
+  const handleCloseRequest = () => requestClose(closeModal)
 
   const hasPhotoByPetId = useMemo(() => {
     const map = new Map<number, boolean>()
@@ -154,15 +162,18 @@ export default function VaccinationsPage() {
               className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm shadow-sm outline-none focus:ring-2 focus:ring-teal-500/40"
             />
           </div>
-          {isAdmin && (
-            <button
-              onClick={() => setIsModalOpen(true)}
-              className="flex h-11 shrink-0 items-center gap-2 rounded-xl bg-gradient-to-r from-teal-700 via-teal-600 to-green-500 px-4 text-sm font-semibold text-white shadow-sm hover:opacity-90"
-            >
-              <Plus className="h-4 w-4" />
-              Record Vaccination
-            </button>
-          )}
+          <div className="flex shrink-0 items-center gap-2">
+            <ViewToggle value={viewMode} onChange={setViewMode} />
+            {isAdmin && (
+              <button
+                onClick={() => setIsModalOpen(true)}
+                className="flex h-11 shrink-0 items-center gap-2 rounded-xl bg-gradient-to-r from-teal-700 via-teal-600 to-green-500 px-4 text-sm font-semibold text-white shadow-sm hover:opacity-90"
+              >
+                <Plus className="h-4 w-4" />
+                Record Vaccination
+              </button>
+            )}
+          </div>
         </div>
 
         {isLoading && <p className="text-sm text-slate-500">Loading vaccinations...</p>}
@@ -174,9 +185,15 @@ export default function VaccinationsPage() {
         )}
 
         {!isLoading && !loadError && (
-          <div className="overflow-hidden rounded-2xl border bg-white">
+          <div
+            className={
+              viewMode === "list"
+                ? "overflow-x-auto rounded-2xl border bg-white"
+                : "rounded-2xl"
+            }
+          >
             {/* Desktop / tablet table */}
-            <table className="hidden w-full text-left text-sm md:table">
+            <table className={viewMode === "list" ? "table w-full min-w-[760px] text-left text-sm" : "hidden"}>
               <thead>
                 <tr className="border-b bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <th className="px-6 py-3 font-medium">Pet</th>
@@ -197,6 +214,7 @@ export default function VaccinationsPage() {
                         <div className="flex items-center gap-2">
                           <PetAvatar
                             petID={v.petID}
+                            petName={v.petName}
                             hasPhoto={hasPhotoByPetId.get(v.petID) ?? false}
                             colorClassName={colorForId(v.petID)}
                             className="h-7 w-7 shrink-0 rounded-full object-cover"
@@ -229,19 +247,32 @@ export default function VaccinationsPage() {
             </table>
 
             {/* Mobile: accordion cards */}
-            <div className="divide-y md:hidden">
+            <div
+              className={
+                viewMode === "card"
+                  ? "grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                  : "hidden"
+              }
+            >
               {filteredVaccinations.map((v) => {
                 const status = getStatus(v.nextDueDate)
                 return (
                   <Collapsible
                     key={v.vaccinationID}
-                    className="px-4 py-3"
+                    open={openCardId === v.vaccinationID}
+                    onOpenChange={(open) => setOpenCardId(open ? v.vaccinationID : null)}
+                    className={
+                      viewMode === "card"
+                        ? "rounded-2xl border bg-white px-4 py-3 shadow-sm"
+                        : "px-4 py-3"
+                    }
                     summaryClassName="py-1"
                     contentClassName="space-y-1.5 pb-2 pt-3 text-sm text-slate-600"
                     summary={
                       <div className="flex min-w-0 items-center gap-3">
                         <PetAvatar
                           petID={v.petID}
+                          petName={v.petName}
                           hasPhoto={hasPhotoByPetId.get(v.petID) ?? false}
                           colorClassName={colorForId(v.petID)}
                           className="h-9 w-9 shrink-0 rounded-full object-cover"
@@ -291,11 +322,17 @@ export default function VaccinationsPage() {
 
       {/* Record Vaccination Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white shadow-xl scrollbar-hide">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={handleCloseRequest}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white shadow-xl scrollbar-hide"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="sticky top-0 flex items-center justify-between bg-gradient-to-r from-slate-900 to-teal-800 px-6 py-4">
               <h2 className="font-semibold text-white">Record Vaccination</h2>
-              <button onClick={closeModal} className="text-white/80 hover:text-white">
+              <button onClick={handleCloseRequest} className="text-white/80 hover:text-white">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -393,7 +430,7 @@ export default function VaccinationsPage() {
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={closeModal}
+                  onClick={handleCloseRequest}
                   className="h-11 flex-1 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
@@ -410,6 +447,7 @@ export default function VaccinationsPage() {
           </div>
         </div>
       )}
+      {unsavedChangesDialog}
     </AppShell>
   )
 }
