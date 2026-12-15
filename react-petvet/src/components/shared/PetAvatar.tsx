@@ -3,12 +3,24 @@ import { petsService } from "@/services/pets/pets.service"
 
 interface PetAvatarProps {
   petID: number
+  petName?: string | null
   hasPhoto: boolean
   colorClassName: string
   className?: string
 }
 
-export function PetAvatar({ petID, hasPhoto, colorClassName, className }: PetAvatarProps) {
+function initialsFor(petName?: string | null) {
+  if (!petName) return ""
+  return petName
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join("")
+}
+
+export function PetAvatar({ petID, petName, hasPhoto, colorClassName, className }: PetAvatarProps) {
   const [objectUrl, setObjectUrl] = useState<string | null>(null)
 
   useEffect(() => {
@@ -46,5 +58,12 @@ export function PetAvatar({ petID, hasPhoto, colorClassName, className }: PetAva
     )
   }
 
-  return <div className={`${className ?? "h-10 w-10 shrink-0 rounded-full"} ${colorClassName}`} />
+  return (
+    <div
+      aria-hidden="true"
+      className={`${className ?? "h-10 w-10 shrink-0 rounded-full"} ${colorClassName} flex items-center justify-center select-none text-sm font-semibold leading-none text-slate-700`}
+    >
+      {initialsFor(petName)}
+    </div>
+  )
 }

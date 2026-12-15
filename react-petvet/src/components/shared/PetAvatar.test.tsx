@@ -12,6 +12,7 @@ describe("Pet Avatar", () => {
     const { container } = render(
       <PetAvatar
         petID={7}
+        petName="Luna"
         hasPhoto={false}
         colorClassName="bg-orange-200"
         className="h-7 w-7 shrink-0 rounded-full"
@@ -23,6 +24,21 @@ describe("Pet Avatar", () => {
     expect(renderedClassName(container)).toContain("w-7")
     expect(renderedClassName(container)).toContain("rounded-full")
     expect(renderedClassName(container)).toContain("bg-orange-200")
+    expect(container.firstElementChild?.textContent).toBe("L")
+  })
+
+  it("shows the initials of a multi-word pet name in the Placeholder Avatar", () => {
+    const { container } = render(
+      <PetAvatar
+        petID={8}
+        petName="browny bear"
+        hasPhoto={false}
+        colorClassName="bg-sky-200"
+        className="h-9 w-9 shrink-0 rounded-full"
+      />,
+    )
+
+    expect(container.firstElementChild?.textContent).toBe("BB")
   })
 
   it("shows a Placeholder Avatar when the pet's photo cannot be loaded", async () => {

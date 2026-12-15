@@ -21,7 +21,7 @@ Every pet is represented by a Pet Avatar everywhere it appears. When a pet has a
 9. As an Administrator, I want no blank white space next to any pet's name on Medical Records, so that I can trust that the table is fully rendered when I review a pet's clinical history.
 10. As an Administrator, I want Placeholder Avatars sized to fit the table they appear in, so that dense clinical tables stay compact while larger displays can show a larger marker.
 11. As an Administrator, I want Placeholder Avatars to appear on the mobile layout of Vaccinations and Medical Records just as on the desktop layout, so that the pet's identity is clear on any screen size.
-12. As an Administrator, I want the same solid colored circle with no letter or monogram inside it, matching Pet Profiles, so that the Placeholder Avatar is one consistent visual convention across the system.
+12. As an Administrator, I want the same solid colored circle bearing the pet's initials, matching Pet Profiles, so that the Placeholder Avatar is one consistent visual convention across the system.
 13. As a clinic staff member opening a pet's details from clinical pages, I want that pet's Pet Avatar to show a Placeholder Avatar when it has no photo, so that the pet remains identifiable in the details view as well.
 14. As an Administrator, I want Placeholder Avatars to appear for photoless pets on dashboard and appointment views too, so that no page in the system shows blank space for a pet without a photo.
 15. As an Administrator, I want pets with photos and pets without photos to sit at the same size and alignment in the PET column, so that rows line up evenly regardless of which kind of Pet Avatar each pet has.
@@ -35,7 +35,7 @@ Every pet is represented by a Pet Avatar everywhere it appears. When a pet has a
 
 - The fix is made once, in the shared Pet Avatar, rather than separately in the Vaccinations and Medical Records tables. Both pages already render pets through that shared Pet Avatar; the missing color was lost inside it, so correcting it there repairs every caller at once.
 - When no photo is displayed, the Placeholder Avatar combines the size and shape requested by the calling view with the pet's assigned color. Previously those two inputs were alternatives rather than complements: supplying a view-specific size discarded the color entirely.
-- The Placeholder Avatar is an empty solid colored circle. It carries no initial, letter, or monogram, matching the existing Pet Profiles appearance exactly.
+- The Placeholder Avatar is a solid colored circle bearing the pet's initials, matching Pet Profiles. (Supersedes the earlier empty-circle decision at the Administrator's request.)
 - A pet's Placeholder Avatar color is unchanged from the existing assignment: caller-supplied, derived stably from the pet's identity, using the existing palette. The same pet therefore keeps the same color on every page and view. No avatar color is stored on the pet record.
 - The Placeholder Avatar is shown whenever no photo can be displayed — both when the pet has no uploaded photo and when an uploaded photo fails to load. Photo loading itself, and the display of successfully loaded photos, are unchanged.
 - No schema changes, no API changes, and no new pet or photo data are required. Existing pets with no photo display correctly with no backfill.
@@ -56,7 +56,7 @@ Every pet is represented by a Pet Avatar everywhere it appears. When a pet has a
 - Deduplicating the avatar color palette and its assignment logic, which is currently repeated by each page. Consolidating it behind the Pet Avatar is a worthwhile future refactor, but it is not required to fix the missing Placeholder Avatar and is excluded to keep this change minimal.
 - Changing the pet details view to use the pet's assigned Placeholder Avatar color instead of its own caller-chosen color. Its intended color now renders; unifying it with the per-pet color is a separate design decision.
 - The Documents view, which shows a small colored dot for a pet and never a photo. Whether it should show Pet Avatars is a separate product question, untouched here.
-- Adding initials or monograms to the Placeholder Avatar, changing the appearance on Pet Profiles, or redesigning Pet Avatars in any view.
+- Changing the appearance on Pet Profiles beyond adding initials to its Placeholder Avatar, or redesigning Pet Avatars in any view.
 - Anything about uploading, replacing, or managing pet photos, and any change to how pets or photos are stored.
 - User account avatars, which use their own coloring and are unaffected.
 

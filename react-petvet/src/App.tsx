@@ -26,6 +26,11 @@ function DashboardRouter() {
   return isAdmin ? <DashboardPage /> : <OwnerDashboard />
 }
 
+function CatchAllRoute() {
+  const { token } = useAuth()
+  return <Navigate to={token ? "/dashboard" : "/login"} replace />
+}
+
 function AppRoutes() {
   return (
     <Routes>
@@ -38,6 +43,7 @@ function AppRoutes() {
       <Route path="/documents" element={<ProtectedRoute><DocumentsPage /></ProtectedRoute>} />
       <Route path="/users" element={<ProtectedRoute requiredRole="Admin"><UserAccountsPage /></ProtectedRoute>} />
       <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path="*" element={<CatchAllRoute />} />
     </Routes>
   )
 }

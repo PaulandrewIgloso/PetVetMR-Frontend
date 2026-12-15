@@ -98,6 +98,7 @@ export function PetDetailsDrawer({
         <div className="flex items-center gap-4 border-b bg-slate-50 px-6 py-5">
           <PetAvatar
             petID={pet.petID}
+            petName={pet.name}
             hasPhoto={!!pet.photoPath}
             colorClassName="bg-teal-200"
             className="h-16 w-16 shrink-0 rounded-full object-cover shadow-sm"

@@ -59,6 +59,10 @@ export const api = {
     apiClient
     .post<T>(path, formData, { headers: { "Content-Type": undefined } })
     .then((res) => res.data),
+  putForm: <T>(path: string, formData: FormData) =>
+    apiClient
+    .put<T>(path, formData, { headers: { "Content-Type": undefined } })
+    .then((res) => res.data),
   getBlob: (path: string) =>
     apiClient.get(path, { responseType: "blob" }).then((res) => res.data as Blob),
 }
