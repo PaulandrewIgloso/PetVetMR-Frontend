@@ -46,5 +46,5 @@ export function PetAvatar({ petID, hasPhoto, colorClassName, className }: PetAva
     )
   }
 
-  return <div className={className ?? `h-10 w-10 shrink-0 rounded-full ${colorClassName}`} />
+  return <div className={`${className ?? "h-10 w-10 shrink-0 rounded-full"} ${colorClassName}`} />
 }
