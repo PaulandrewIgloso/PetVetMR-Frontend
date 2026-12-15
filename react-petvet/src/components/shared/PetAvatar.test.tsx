@@ -3,6 +3,10 @@ import { render, waitFor } from "@testing-library/react"
 import { PetAvatar } from "./PetAvatar"
 import { petsService } from "@/services/pets/pets.service"
 
+function renderedClassName(container: HTMLElement) {
+  return container.firstElementChild?.className ?? ""
+}
+
 describe("Pet Avatar", () => {
   it("shows a Placeholder Avatar in the pet's color at the requested size when the pet has no photo", () => {
     const { container } = render(
@@ -15,29 +19,46 @@ describe("Pet Avatar", () => {
     )
 
     expect(container.querySelector("img")).toBeNull()
-    expect(container.firstElementChild?.className).toContain("h-7")
-    expect(container.firstElementChild?.className).toContain("w-7")
-    expect(container.firstElementChild?.className).toContain("rounded-full")
-    expect(container.firstElementChild?.className).toContain("bg-orange-200")
+    expect(renderedClassName(container)).toContain("h-7")
+    expect(renderedClassName(container)).toContain("w-7")
+    expect(renderedClassName(container)).toContain("rounded-full")
+    expect(renderedClassName(container)).toContain("bg-orange-200")
   })
 
   it("shows a Placeholder Avatar when the pet's photo cannot be loaded", async () => {
-    vi.spyOn(petsService, "getPhotoBlob").mockRejectedValue(new Error("load failed"))
+    vi.spyOn(petsService, "getPhotoBlob")
+      .mockResolvedValueOnce(new Blob(["photo"]))
+      .mockRejectedValueOnce(new Error("load failed"))
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: () => "blob:pet-photo",
+      revokeObjectURL: () => {},
+    })
 
-    const { container } = render(
+    const { container, rerender } = render(
       <PetAvatar
         petID={7}
         hasPhoto
         colorClassName="bg-sky-200"
-        className="h-9 w-9 shrink-0 rounded-full"
+        className="h-9 w-9 shrink-0 rounded-full object-cover"
+      />,
+    )
+    await waitFor(() =>
+      expect(container.querySelector("img")?.getAttribute("src")).toBe("blob:pet-photo"),
+    )
+
+    rerender(
+      <PetAvatar
+        petID={8}
+        hasPhoto
+        colorClassName="bg-sky-200"
+        className="h-9 w-9 shrink-0 rounded-full object-cover"
       />,
     )
 
-    await waitFor(() =>
-      expect(container.firstElementChild?.className).toContain("bg-sky-200"),
-    )
-    expect(container.querySelector("img")).toBeNull()
-    expect(container.firstElementChild?.className).toContain("h-9")
+    await waitFor(() => expect(container.querySelector("img")).toBeNull())
+    expect(renderedClassName(container)).toContain("bg-sky-200")
+    expect(renderedClassName(container)).toContain("h-9")
   })
 
   it("shows the pet's photo at the requested size when it loads", async () => {
@@ -68,8 +89,8 @@ describe("Pet Avatar", () => {
       <PetAvatar petID={8} hasPhoto={false} colorClassName="bg-emerald-200" />,
     )
 
-    expect(container.firstElementChild?.className).toContain("h-10")
-    expect(container.firstElementChild?.className).toContain("w-10")
-    expect(container.firstElementChild?.className).toContain("bg-emerald-200")
+    expect(renderedClassName(container)).toContain("h-10")
+    expect(renderedClassName(container)).toContain("w-10")
+    expect(renderedClassName(container)).toContain("bg-emerald-200")
   })
 })
