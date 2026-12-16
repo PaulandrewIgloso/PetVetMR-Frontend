@@ -14,6 +14,7 @@ import type { AppointmentReadDto } from "@/services/appointments/appointments.dt
 import { documentsService } from "@/services/documents/documents.service"
 import type { DocumentsReadDto } from "@/services/documents/documents.dtos"
 import { CalendarModal } from "./CalendarModal"
+import { Link } from "react-router-dom"
 
 const avatarColors = ["bg-orange-200", "bg-slate-300", "bg-amber-300", "bg-yellow-200", "bg-slate-200", "bg-emerald-200", "bg-sky-200"]
 
@@ -289,7 +290,12 @@ export default function DashboardPage() {
               {dueVaccinations.slice(0, 5).map((v) => {
                 const overdue = v.nextDueDate ? daysUntil(v.nextDueDate) < 0 : false
                 return (
-                  <div key={v.vaccinationID} className="flex items-center justify-between px-5 py-3">
+                  <Link
+                    key={v.vaccinationID}
+                    to={`/pets?petId=${v.petID}&vaccineId=${v.vaccinationID}`}
+                    title={`View ${v.petName ?? "pet"}'s profile`}
+                    className="flex cursor-pointer items-center justify-between px-5 py-3 transition-colors hover:bg-slate-50"
+                  >
                     <div className="flex items-center gap-3">
                       <PetAvatar
                         petID={v.petID}
@@ -312,7 +318,7 @@ export default function DashboardPage() {
                     >
                       {overdue ? "Overdue" : "Due Soon"}
                     </span>
-                  </div>
+                  </Link>
                 )
               })}
               {dueVaccinations.length === 0 && (

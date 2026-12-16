@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { X, Download } from "lucide-react"
 import type { PetReadDto } from "@/services/pets/pets.dtos"
 import type { MedicalRecordReadDto } from "@/services/medicalRecords/medicalRecords.dtos"
@@ -34,6 +34,7 @@ interface PetDetailsDrawerProps {
   isOpen: boolean
   onClose: () => void
   pet: PetReadDto | null
+  initialTab?: TabType
   records: MedicalRecordReadDto[]
   vaccinations: VaccinationReadDto[]
   appointments: AppointmentReadDto[]
@@ -46,18 +47,22 @@ export function PetDetailsDrawer({
   isOpen,
   onClose,
   pet,
+  initialTab = "Medical Records",
   records,
   vaccinations,
   appointments,
   documents
 }: PetDetailsDrawerProps) {
-  const [activeTab, setActiveTab] = useState<TabType>("Medical Records")
+  const [activeTab, setActiveTab] = useState<TabType>(initialTab)
   const [downloadingId, setDownloadingId] = useState<number | null>(null)
 
-  // Reset tab when drawer opens
-  useEffect(() => {
-    if (isOpen) setActiveTab("Medical Records")
-  }, [isOpen, pet])
+  // Reset tab when drawer opens for a (new) pet
+  const openKey = isOpen ? `${pet?.petID}:${initialTab}` : ""
+  const [prevOpenKey, setPrevOpenKey] = useState(openKey)
+  if (openKey !== prevOpenKey) {
+    setPrevOpenKey(openKey)
+    if (isOpen) setActiveTab(initialTab)
+  }
 
   if (!isOpen || !pet) return null
 
