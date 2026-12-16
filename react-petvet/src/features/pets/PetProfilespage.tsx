@@ -11,6 +11,7 @@ import { PetDetailsDrawer } from "@/components/shared/PetDetailsDrawer"
 import { useUnsavedChangesGuard } from "@/components/shared/useUnsavedChangesGuard"
 import { ViewToggle } from "@/components/shared/ViewToggle"
 import { useViewMode } from "@/components/shared/useViewMode"
+import { useSearchParams } from "react-router-dom"
 
 // Services and DTOs for Drawer Data
 import { medicalRecordsService } from "@/services/medicalRecords/medicalRecords.service"
@@ -93,6 +94,7 @@ const emptyForm = {
 
 export default function PetProfilesPage() {
   const { isAdmin } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
   
   // Main Page State
   const [pets, setPets] = useState<PetReadDto[]>([])
@@ -159,6 +161,36 @@ export default function PetProfilesPage() {
       cancelled = true
     }
   }, [])
+
+  // Keep the open pet in sync with the ?petId= URL param so deep links
+  // (e.g. from Dashboard vaccine reminders) survive refresh and Back.
+  const petIdParam = searchParams.get("petId")
+  const urlPetId =
+    petIdParam !== null && Number.isInteger(Number(petIdParam)) ? Number(petIdParam) : null
+  const [prevUrlPetId, setPrevUrlPetId] = useState<number | null | undefined>(undefined)
+  if (!isLoading && urlPetId !== prevUrlPetId) {
+    setPrevUrlPetId(urlPetId)
+    setSelectedPet(urlPetId === null ? null : (pets.find((p) => p.petID === urlPetId) ?? null))
+  }
+
+  const openSelectedPet = (pet: PetReadDto) => {
+    setSelectedPet(pet)
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.set("petId", String(pet.petID))
+      return next
+    })
+  }
+
+  const closeSelectedPet = () => {
+    setSelectedPet(null)
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.delete("petId")
+      next.delete("vaccineId")
+      return next
+    }, { replace: true })
+  }
 
   const filteredPets = pets.filter((pet) =>
     pet.name.toLowerCase().includes(query.toLowerCase())
@@ -256,7 +288,7 @@ export default function PetProfilesPage() {
             {filteredPets.map((pet) => (
               <div 
                 key={pet.petID} 
-                onClick={() => setSelectedPet(pet)}
+                onClick={() => openSelectedPet(pet)}
                 className="cursor-pointer rounded-2xl border bg-white p-5 shadow-sm transition-all hover:border-teal-300 hover:shadow-md"
               >
                 <div className="mb-4 flex items-start justify-between">
@@ -319,7 +351,7 @@ export default function PetProfilesPage() {
                 {filteredPets.map((pet) => (
                   <tr
                     key={pet.petID}
-                    onClick={() => setSelectedPet(pet)}
+                    onClick={() => openSelectedPet(pet)}
                     className="cursor-pointer hover:bg-slate-50"
                   >
                     <td className="px-6 py-3">
@@ -538,8 +570,9 @@ export default function PetProfilesPage() {
       {/* Drawer Component */}
       <PetDetailsDrawer
         isOpen={!!selectedPet}
-        onClose={() => setSelectedPet(null)}
+        onClose={closeSelectedPet}
         pet={selectedPet}
+        initialTab={searchParams.has("vaccineId") ? "Vaccinations" : "Medical Records"}
         records={records}
         vaccinations={vaccinations}
         appointments={appointments}
