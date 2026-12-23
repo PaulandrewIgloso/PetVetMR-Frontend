@@ -10,7 +10,7 @@ export const documentsService = {
   update: (id: number, formData: FormData) =>
     api.putForm<DocumentsReadDto>(`/api/Documents/Update${id}`, formData),
 
-  remove: (id: number) => api.delete<unknown>(`/api/Documents/Delete${id}`),
+  remove: (id: number) => api.delete<unknown>(`/api/Documents/${id}`),
 
   download: async (id: number, fileName: string) => {
     const response = await apiClient.get(`/api/Documents/Download${id}`, {
