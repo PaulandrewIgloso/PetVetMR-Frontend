@@ -37,7 +37,6 @@ const emptyForm = {
 }
 
 const emptyEditForm = {
-  petID: "",
   documentType: docTypeOptions[0],
   description: "",
   file: null as File | null,
@@ -61,7 +60,7 @@ export default function DocumentsPage() {
   const [downloadingId, setDownloadingId] = useState<number | null>(null)
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [docToDelete, setDocToDelete] = useState<DocumentsReadDto | null>(null)
-  const [deleteNotice, setDeleteNotice] = useState<{ kind: "success" | "error"; message: string } | null>(null)
+  const [notice, setNotice] = useState<{ kind: "success" | "error"; message: string } | null>(null)
 
   const [editingDoc, setEditingDoc] = useState<DocumentsReadDto | null>(null)
   const [editForm, setEditForm] = useState(emptyEditForm)
@@ -169,7 +168,6 @@ export default function DocumentsPage() {
 
   const openEditModal = (doc: DocumentsReadDto) => {
     setEditForm({
-      petID: String(doc.petID),
       documentType: docTypeOptions.includes(doc.documentType ?? "")
         ? (doc.documentType as string)
         : docTypeOptions[0],
@@ -206,7 +204,7 @@ export default function DocumentsPage() {
 
   const handleEditSave = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!editingDoc || !editForm.petID) return
+    if (!editingDoc) return
     if (editForm.file && !isSupportedDocumentFile(editForm.file.name)) {
       setEditFileError(unsupportedFileMessage)
       setEditError(unsupportedFileMessage)
@@ -217,7 +215,6 @@ export default function DocumentsPage() {
     setEditError("")
     try {
       const formData = new FormData()
-      formData.append("PetID", editForm.petID)
       formData.append("DocumentType", editForm.documentType)
       formData.append("Description", editForm.description.trim())
       if (editForm.file) formData.append("File", editForm.file)
@@ -225,6 +222,7 @@ export default function DocumentsPage() {
       const updated = await documentsService.update(editingDoc.documentID, formData)
       setDocuments((prev) => prev.map((d) => (d.documentID === updated.documentID ? updated : d)))
       closeEditModal()
+      setNotice({ kind: "success", message: "Document updated successfully." })
     } catch (err) {
       const message =
         typeof err === "object" && err && "message" in err
@@ -243,10 +241,10 @@ export default function DocumentsPage() {
     try {
       await documentsService.remove(docToDelete.documentID)
       setDocuments((prev) => prev.filter((d) => d.documentID !== docToDelete.documentID))
-      setDeleteNotice({ kind: "success", message: "Document deleted successfully." })
+      setNotice({ kind: "success", message: "Document deleted successfully." })
       setDocToDelete(null)
     } catch {
-      setDeleteNotice({ kind: "error", message: "Could not delete this document. Please try again." })
+      setNotice({ kind: "error", message: "Could not delete this document. Please try again." })
       setDocToDelete(null)
     } finally {
       setDeletingId(null)
@@ -342,17 +340,17 @@ export default function DocumentsPage() {
           </div>
         )}
 
-        {deleteNotice && (
+        {notice && (
           <div
             className={`flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${
-              deleteNotice.kind === "success"
+              notice.kind === "success"
                 ? "border-green-200 bg-green-50 text-green-700"
                 : "border-red-200 bg-red-50 text-red-700"
             }`}
           >
-            <span>{deleteNotice.message}</span>
+            <span>{notice.message}</span>
             <button
-              onClick={() => setDeleteNotice(null)}
+              onClick={() => setNotice(null)}
               aria-label="Dismiss notification"
               className="shrink-0 hover:opacity-70"
             >
@@ -597,23 +595,6 @@ export default function DocumentsPage() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Pet
-                </label>
-                <select
-                  required
-                  value={editForm.petID}
-                  onChange={(e) => setEditForm({ ...editForm, petID: e.target.value })}
-                  className="h-11 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:ring-2 focus:ring-teal-500/40"
-                >
-                  <option value="">— Select pet —</option>
-                  {pets.map((p) => (
-                    <option key={p.petID} value={String(p.petID)}>{p.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Document Type
                 </label>
                 <select
@@ -642,7 +623,17 @@ export default function DocumentsPage() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Select File
+                  Current File
+                </label>
+                <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700">
+                  <FileText className="h-4 w-4 shrink-0 text-slate-400" />
+                  <span className="truncate" title={editingDoc.fileName}>{editingDoc.fileName}</span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Replace File
                 </label>
                 <input
                   type="file"
@@ -651,7 +642,7 @@ export default function DocumentsPage() {
                   className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-teal-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-teal-700"
                 />
                 <p className="text-xs text-slate-500">
-                  Current file: {editingDoc.fileName} — leave empty to keep it. Allowed: PDF, DOC, DOCX, JPG, PNG
+                  Leave empty to keep the current file. Allowed: PDF, DOC, DOCX, JPG, PNG
                 </p>
                 {editFileError && <p className="text-xs text-red-600">{editFileError}</p>}
               </div>

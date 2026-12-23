@@ -82,12 +82,12 @@ describe("document card actions", () => {
     await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(1))
     const [id, formData] = updateMock.mock.calls[0] as unknown as [number, FormData]
     expect(id).toBe(5)
-    expect(formData.get("PetID")).toBe("1")
     expect(formData.get("DocumentType")).toBe("Lab Result")
     expect(formData.get("Description")).toBe("Updated report")
     expect(formData.get("File")).toBeNull()
 
     expect(await screen.findByText("Updated report")).toBeTruthy()
+    expect(await screen.findByText(/updated successfully/i)).toBeTruthy()
   })
 
   it("deletes a document after confirmation and shows a success notification", async () => {
